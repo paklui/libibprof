@@ -8,6 +8,10 @@
  * $HEADER$
  */
 
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
+
 #include "ibprof_cmn.h"
 #include "ibprof_api.h"
 #include "ibprof_types.h"
@@ -15,11 +19,28 @@
 #if defined(USE_IBV) && (USE_IBV == 1)
 
 #include <infiniband/verbs.h>
-#include <infiniband/arch.h>
+
+#ifdef ibv_get_device_list
+#undef ibv_get_device_list
+#endif
+
+#ifdef ibv_query_port
+#undef ibv_query_port
+#endif
+
+#ifdef ibv_reg_mr
+#undef ibv_reg_mr
+#endif
 
 #include "ibprof_ibv.h"
 
 #define DEFAULT_SYMVER     "IBVERBS_1.1"
+
+#if defined(HAVE_STRUCT_IBV_CONTEXT_OPS__COMPAT_QUERY_DEVICE)
+typedef struct _compat_ibv_port_attr ibprof_ibv_port_attr_t;
+#else
+typedef struct ibv_port_attr ibprof_ibv_port_attr_t;
+#endif
 
 struct ibv_ctx_t {
 	uintptr_t                addr;
@@ -662,8 +683,8 @@ static struct module_context_t {
         { FUNC_BODY_INT(TYPE, _IBV, ibv_req_notify_cq, req_notify_cq, cq->context, cq, solicited_only) }; \
         int TYPE ## ibv_post_srq_recv(struct ibv_srq *srq, struct ibv_recv_wr *recv_wr, struct ibv_recv_wr **bad_recv_wr) \
         { FUNC_BODY_INT(TYPE, _IBV, ibv_post_srq_recv, post_srq_recv, srq->context, srq, recv_wr, bad_recv_wr) }; \
-        int TYPE ## ibv_query_port(struct ibv_context *context, uint8_t port_num, struct ibv_port_attr *port_attr) \
-        { FUNC_BODY_INT(TYPE, _IBV, ibv_query_port, query_port, context, context, port_num, port_attr) }; \
+		int TYPE ## ibv_query_port(struct ibv_context *context, uint8_t port_num, ibprof_ibv_port_attr_t *port_attr) \
+		{ FUNC_BODY_INT(TYPE, _, ibv_query_port, , context, context, port_num, port_attr) }; \
 \
 		HAVE_IBV_OPEN_QP_FUNC(TYPE) \
 		HAVE_IBV_CREATE_QP_EX_FUNC(TYPE) \
@@ -705,6 +726,18 @@ static struct module_context_t {
 	do {                                                                \
 		ret->ops._func = ibv_module_context.mean.ibv_##_func;       \
 	} while (0)
+
+#if defined(HAVE_STRUCT_IBV_CONTEXT_OPS__COMPAT_QUERY_DEVICE)
+#define check_api_query_port() \
+	do {                                                                \
+		ret->ops._compat_query_port = ibv_module_context.mean.ibv_query_port; \
+	} while (0)
+#else
+#define check_api_query_port() \
+	do {                                                                \
+		ret->ops.query_port = ibv_module_context.mean.ibv_query_port; \
+	} while (0)
+#endif
 
 #if defined(IBV_API_EXT)
 #define check_api_ex(_func, call) \
@@ -751,7 +784,7 @@ static inline void ibv_open_device_handler(struct ibv_context *ret)
 #endif /* IBV_API_EXT */
 
 		/* Replace original ops with wrappers */
-		check_api(query_port);
+		check_api_query_port();
 		check_api(poll_cq);
 		check_api(req_notify_cq);
 		check_api(post_srq_recv);

@@ -117,8 +117,9 @@ AC_CHECK_HEADER([infiniband/verbs.h],
     [],
     [AC_MSG_ERROR([ibverbs header files not found])])
 AC_CHECK_LIB([ibverbs], [ibv_get_device_list],
-    [AC_CHECK_MEMBERS([struct ibv_context_ops._compat_query_device],
-        [AC_MSG_WARN([Installed libibverbs version is not supported])],[CFLAGS="$CFLAGS -DUSE_IBV=1" prj_cv_verbs=1],[[#include <infiniband/verbs.h>]])],
+    [CFLAGS="$CFLAGS -DUSE_IBV=1" prj_cv_verbs=1
+     AC_CHECK_MEMBERS([struct ibv_context_ops._compat_query_device],
+        [],[AC_MSG_WARN([Installed libibverbs does not expose legacy _compat_query_device; continuing with modern API])],[[#include <infiniband/verbs.h>]])],
     [AC_MSG_ERROR([libibverbs not found])])
 
 if test "$prj_cv_verbs" -ne 0; then
