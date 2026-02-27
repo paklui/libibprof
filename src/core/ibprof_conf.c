@@ -156,7 +156,7 @@ static void _ibprof_conf_dump_file(char *str)
 {
 	char *pattern = str;
 	int max_len = 1024;
-	char buf[1024];
+	static char buf[1024];
 	char *dest = buf;
 	int dest_len = 0;
         char *tmp = NULL;
@@ -206,7 +206,7 @@ static void _ibprof_conf_dump_file(char *str)
 		else
 			break; /* size of buffer is exceeded */
 	}
-	enviroment[IBPROF_DUMP_FILE] = (void *) &buf;
+	enviroment[IBPROF_DUMP_FILE] = (void *) buf;
 }
 
 int ibprof_conf_get_mode(int module)
